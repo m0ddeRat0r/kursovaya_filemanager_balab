@@ -1,0 +1,137 @@
+plugins {
+    id 'application'
+}
+
+group = 'ru.spbgut'
+version = '1.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+application {
+    mainClass = 'ru.spbgut.filemanager.Main'
+}
+
+def javafxVersion = '17.0.21'
+def log4jVersion = '2.25.6'
+def system = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def arch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+def arm = arch in ['aarch64', 'arm64']
+def hostFx = system.startsWith('windows') ? (arm ? 'win-aarch64' : 'win') :
+        system.contains('mac') ? (arm ? 'mac-aarch64' : 'mac') : (arm ? 'linux-aarch64' : 'linux')
+
+configurations {
+    logLibraries
+    javafxHost
+    javafxWindows
+    headlessFx
+    implementation.extendsFrom(logLibraries)
+    compileOnly.extendsFrom(javafxHost)
+    testImplementation.extendsFrom(javafxHost)
+}
+
+dependencies {
+    logLibraries "org.apache.logging.log4j:log4j-api:${log4jVersion}"
+    logLibraries "org.apache.logging.log4j:log4j-core:${log4jVersion}"
+    constraints {
+        logLibraries 'com.google.errorprone:error_prone_annotations:2.41.0'
+    }
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    headlessFx 'org.testfx:openjfx-monocle:17.0.10'
+    ['base', 'graphics', 'controls'].each { module ->
+        javafxHost("org.openjfx:javafx-${module}:${javafxVersion}:${hostFx}") { transitive = false }
+        javafxWindows("org.openjfx:javafx-${module}:${javafxVersion}:win") { transitive = false }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    systemProperty 'filemanager.logs', layout.buildDirectory.dir('test-logs').get().asFile
+    testLogging { events 'passed', 'skipped', 'failed' }
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    options.charSet = 'UTF-8'
+    options.docEncoding = 'UTF-8'
+    options.locale = 'ru_RU'
+    options.memberLevel = JavadocMemberLevel.PRIVATE
+    options.addBooleanOption('Xdoclint:all', true)
+    options.addBooleanOption('Werror', true)
+}
+
+tasks.named('jar', Jar) {
+    archiveFileName = 'file-manager.jar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes 'Main-Class': application.mainClass.get(),
+                'Implementation-Version': project.version,
+                'Multi-Release': 'true'
+    }
+    from({ configurations.logLibraries.collect { zipTree(it) } }) {
+        exclude 'META-INF/MANIFEST.MF', 'module-info.class', '**/module-info.class',
+                'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+    }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.register('runGui', JavaExec) {
+    group = 'application'
+    description = 'Открывает графическое окно файлового менеджера.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = application.mainClass
+    args '--gui'
+    doFirst {
+        jvmArgs '--module-path', configurations.javafxHost.asPath, '--add-modules', 'javafx.controls'
+    }
+}
+
+tasks.register('guiEvidence', JavaExec) {
+    group = 'verification'
+    description = 'Выполняет сценарии окна и сохраняет снимки.'
+    classpath = sourceSets.test.runtimeClasspath - configurations.javafxHost
+    mainClass = 'ru.spbgut.filemanager.ui.GuiEvidence'
+    doFirst {
+        jvmArgs '--module-path', configurations.javafxHost.asPath, '--add-modules', 'javafx.controls'
+        if (providers.gradleProperty('headless').isPresent()) {
+            jvmArgs '--patch-module', 'javafx.graphics=' + configurations.headlessFx.asPath
+            systemProperty 'glass.platform', 'Monocle'
+            systemProperty 'monocle.platform', 'Headless'
+            systemProperty 'headless.geometry', '1280x900-32'
+        }
+        systemProperty 'prism.order', 'sw'
+        systemProperty 'filemanager.logs', layout.buildDirectory.dir('gui-logs').get().asFile
+        args layout.buildDirectory.dir('evidence').get().asFile.absolutePath
+    }
+}
+
+tasks.register('windowsFiles', Sync) {
+    group = 'distribution'
+    description = 'Собирает JAR и модули JavaFX для Windows x64.'
+    dependsOn tasks.named('jar')
+    into layout.buildDirectory.dir('windows-files')
+    from(tasks.named('jar'))
+    into('lib') { from configurations.javafxWindows }
+}
+
+tasks.named('wrapper') {
+    gradleVersion = '8.14.4'
+    distributionType = Wrapper.DistributionType.BIN
+    distributionUrl = 'https://downloads.gradle.org/distributions/gradle-8.14.4-bin.zip'
+    distributionSha256Sum = 'f1771298a70f6db5a29daf62378c4e18a17fc33c9ba6b14362e0cdf40610380d'
+}

@@ -1,0 +1,1 @@
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html"},{"l":"ru.spbgut.filemanager"},{"l":"ru.spbgut.filemanager.ui"}];updateSearchResults();

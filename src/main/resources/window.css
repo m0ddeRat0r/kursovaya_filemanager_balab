@@ -1,0 +1,45 @@
+.shell {
+    -fx-padding: 20;
+    -fx-background-color: #f2f5f8;
+    -fx-font-size: 15px;
+}
+.headline {
+    -fx-font-size: 27px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #142638;
+}
+.hint, .status {
+    -fx-text-fill: #35485a;
+}
+.button {
+    -fx-padding: 8 13;
+    -fx-background-radius: 6;
+}
+.primary {
+    -fx-background-color: #205785;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+.primary:hover, .primary:focused {
+    -fx-background-color: #17446b;
+}
+.text-field {
+    -fx-padding: 7 9;
+}
+.table-view {
+    -fx-fixed-cell-size: 33;
+    -fx-background-color: white;
+    -fx-border-color: #c9d4df;
+}
+.table-view .column-header {
+    -fx-background-color: #e1e9f1;
+    -fx-pref-height: 36;
+}
+.table-view .column-header .label {
+    -fx-alignment: center-left;
+    -fx-padding: 0 0 0 8;
+}
+.error {
+    -fx-text-fill: #a02121;
+    -fx-font-weight: bold;
+}
